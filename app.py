@@ -1,34 +1,22 @@
-"""WMM 사주 궁합 결과 화면."""
+import argparse
 import math
 import time
 import tkinter as tk
-from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageSequence, ImageTk
 
+from result_model import Result
+
 ASSETS = Path(__file__).resolve().parent / "assets"
 ANALYSIS_SECONDS = 4.2
-
-
-@dataclass(frozen=True)
-class Result:
-    first: str
-    second: str
-    score: float
-    message: str
-    demo: bool = False
-
-    def __post_init__(self):
-        if not 0 <= self.score <= 100:
-            raise ValueError("점수는 0~100이어야 합니다.")
 
 
 SAMPLE = Result("갑자", "경오", 86, "허엇! 두 사람의 인연이 꽤 흥미롭구나.", demo=True)
 
 
 class ResultScreen:
-    def __init__(self, root):
+    def __init__(self, root, result=SAMPLE):
         root.title("WMM · 사주 궁합 머신")
         self.scale = min(1, (root.winfo_screenheight()-110)/1671,
                          (root.winfo_screenwidth()-40)/941)
@@ -62,7 +50,7 @@ class ResultScreen:
         self.canvas.create_window(*self.xy(470,1608), window=replay)
         self.timer = None
         self.animate_sage(0)
-        self.start(SAMPLE)
+        self.start(result)
 
     def xy(self, *values):
         return tuple(round(v*self.scale) for v in values)
@@ -83,7 +71,8 @@ class ResultScreen:
                 dx,dy = (a-x)/length*44,(b-y)/length*44
                 self.canvas.create_line(*self.xy(x+dx,y+dy,a-dx,b-dy), fill=color,
                                         width=max(1,round(4*self.scale)), arrow=tk.LAST)
-        for (x,y),name,color in zip(points,"토금수목화",["#916a1e","#726f83","#284b7d","#216642","#95332b"]):
+        for (x,y),name,color in zip(
+                points,"토금수목화",["#916a1e","#726f83","#284b7d","#216642","#95332b"]):
             self.canvas.create_oval(*self.xy(x-44,y-44,x+44,y+44),fill=color,outline="#ffc976")
             self.text(x,y,name,39)
         self.text(470,801,"☯",68)
@@ -126,6 +115,21 @@ class ResultScreen:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="WMM 사주 궁합 머신")
+    parser.add_argument("--birthdays", nargs=2, metavar=("FIRST", "SECOND"),
+                        help="양력 생일 두 개(YYYY-MM-DD). 생략하면 기존 샘플 실행.")
+    args = parser.parse_args()
+    result = SAMPLE
+    if args.birthdays:
+        from result_repository import result_for_birthdays
+        try:
+            result = result_for_birthdays(*args.birthdays)
+        except (ValueError, LookupError) as exc:
+            parser.exit(1, f"입력 또는 결과 오류: {exc}\n")
+        except (ImportError, KeyError):
+            parser.exit(1, "MariaDB 드라이버와 WMM_DB_USER/WMM_DB_PASSWORD 설정을 확인하세요.\n")
+        except Exception:
+            parser.exit(1, "MariaDB 조회에 실패했습니다. 서버·계정·스키마를 확인하세요.\n")
     window = tk.Tk()
-    ResultScreen(window)
+    ResultScreen(window, result)
     window.mainloop()

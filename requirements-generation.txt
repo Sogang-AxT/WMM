@@ -1,0 +1,4 @@
+# Python 3.11, Ubuntu 20.04, NVIDIA driver 550.90.07용 시작 환경.
+# torch는 docs/SERVER_GENERATION.md의 cu124 명령으로 먼저 설치한다.
+transformers==4.51.3
+accelerate==1.6.0
