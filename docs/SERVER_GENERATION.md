@@ -49,7 +49,7 @@ python -c "import torch; print('torch:', torch.__version__); print('runtime:', t
 python generate_messages.py data/pairs.day-pillar-show-v1.jsonl runs/check-unused.jsonl --validate-only --limit 30
 ```
 
-30개 표본과 관계 분류 9개가 출력되어야 한다. 이 모드에서는 모델을 다운로드하지 않고 출력 파일도 만들지 않는다. 입력 파일의 점수·주제가 현재 규칙과 일치하는지 확인한다.
+30개 표본과 관계 분류 9개가 출력되어야 한다. 이 모드에서는 모델을 다운로드하지 않고 출력 파일도 만들지 않는다. 입력 파일의 점수·관계 분류가 현재 규칙과 일치하는지 확인한다.
 
 ## 4. 30개 표본 생성
 
@@ -84,7 +84,7 @@ python generate_messages.py data/pairs.day-pillar-show-v1.jsonl runs/all-candida
 - 문장이 자연스럽고 비슷한 표현이 과도하게 반복되지 않는지.
 - 점수와 무관하게 모든 조합이 긍정적인 경험으로 마무리되는지.
 
-`runs/approved.jsonl`을 별도로 만들고 선택한 각 행의 message를 확정한 후 approved를 true로 바꾼다. 원문·attempts·metadata는 삭제하지 않는다. score/raw_score/topic/rule_version은 수정하지 않는다. 최종 파일은 조합당 한 행, 총 1,830행이어야 한다.
+`runs/approved.jsonl`을 별도로 만들고 선택한 각 행의 message를 확정한 후 approved를 true로 바꾼다. 원문·attempts·metadata는 삭제하지 않는다. score/raw_score/stem_relation/branch_relation/rule_version은 수정하지 않는다. 최종 파일은 조합당 한 행, 총 1,830행이어야 한다.
 이 파일을 전시 PC로 복사해 [데이터 파이프라인 안내](DATA_PIPELINE.md)의 MariaDB 준비/등록 순서를 따른다. 입력 개인정보를 연구실 서버에 전달할 필요가 없다.
 
 ## 출처와 검증 한계

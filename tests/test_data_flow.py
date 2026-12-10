@@ -67,13 +67,10 @@ class DataFlowTests(unittest.TestCase):
             session.show_result()
             session.touch(2)
             session.touch(2)
-            session.finish_gacha()
             self.assertEqual(session.stage, "result")
             self.assertEqual(hardware.send.call_count, count-1)
             session.touch(1)
-            self.assertEqual(session.stage, "gacha")
-            session.finish_gacha()
-            session.finish_gacha()
+            session.touch(2)
             self.assertEqual(session.stage, "ending")
             hardware.send.assert_called_with("DISPENSE 1")
             self.assertEqual(hardware.send.call_count, count)
@@ -91,15 +88,10 @@ class DataFlowTests(unittest.TestCase):
         api.show_result()
         self.assertFalse(api.touch(2))
         self.assertFalse(api.touch(2))
-        api.finish()
         hardware.send.assert_not_called()
         self.assertTrue(api.touch(1))
-        for level in (1, 1, 2, 3, 4, 5):
-            api.led(level)
-        api.finish()
-        api.finish()
-        self.assertEqual([call.args[0] for call in hardware.send.call_args_list],
-                         [f"LED BOTH {i}" for i in range(1, 6)] + ["DISPENSE 1", "LED BOTH 0"])
+        self.assertFalse(api.touch(1))
+        hardware.send.assert_called_once_with("DISPENSE 1")
 
     def test_generation_blocks_pending_rules(self):
         with TemporaryDirectory() as folder:
@@ -155,7 +147,9 @@ class DataFlowTests(unittest.TestCase):
         prompt = build_messages(row)[1]["content"]
         for value in ("상극", "충", "갑자", "경오", "50", "80"):
             self.assertNotIn(value, prompt)
-        self.assertIn(row["topic"], prompt)
+        self.assertNotIn("topic", row)
+        self.assertIn("서로 다른 장점", prompt)
+        self.assertIn("각자의 속도", prompt)
 
     def test_policy_rejects_negative_tone_guarantees_and_copied_examples(self):
         good = "서로의 작은 발견을 나누며 오늘의 만남을 따뜻하게 채워 갑니다."

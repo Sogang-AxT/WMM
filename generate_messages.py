@@ -13,6 +13,18 @@ from message_policy import PROMPT_VERSION, SYSTEM, validation_issues
 MODEL = "tellang/yeji-4b-instruct-v9"
 
 
+STEM_TOPICS = {
+    "same": "닮은 감각을 알아보며 편안한 공감과 웃음을 나누기",
+    "generating": "서로의 장점을 북돋우며 함께 가능성을 넓혀 가기",
+    "controlling": "서로 다른 장점으로 새로운 시야와 균형을 선물하기",
+}
+BRANCH_TOPICS = {
+    "harmony": "작은 배려가 자연스러운 호흡과 든든한 응원으로 이어지기",
+    "clash": "각자의 속도와 색깔을 존중하며 함께 새로운 즐거움을 발견하기",
+    "other": "함께 나누는 작은 순간으로 둘만의 좋은 기억을 쌓아 가기",
+}
+
+
 def load_inputs(path):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     seen = set()
@@ -25,8 +37,6 @@ def load_inputs(path):
         score = row.get("score")
         if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
             raise ValueError("확정된 0~100 점수가 필요합니다.")
-        if not row.get("topic", "").strip() or not row.get("rule_version") or row["rule_version"] == "pending":
-            raise ValueError("관계 주제와 확정된 rule_version이 필요합니다.")
     if not rows:
         raise ValueError("입력 조합이 없습니다.")
     return rows
@@ -51,9 +61,10 @@ def select_rows(rows, limit):
 
 def build_messages(row):
     # 부정적인 재해석을 유도할 수 있는 원래 일주/관계명/점수는 모델에 전달하지 않는다.
+    topic = STEM_TOPICS[row["stem_relation"]] + "; " + BRANCH_TOPICS[row["branch_relation"]]
     return [
         {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": "관계 주제: " + row["topic"]},
+        {"role": "user", "content": "관계 주제: " + topic},
     ]
 
 

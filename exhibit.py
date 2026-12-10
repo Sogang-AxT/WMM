@@ -42,9 +42,7 @@ class Session:
         if self.stage == "result" and player in (1, 2):
             self.touched.add(player)
             if len(self.touched) == 2:
-                self.stage = "gacha"
-
-    def finish_gacha(self):
-        if self.stage == "gacha":
-            self.stage = "ending"
-            self.hardware.send("DISPENSE 1")
+                self.stage = "ending"
+                self.hardware.send("DISPENSE 1")
+                return True
+        return False

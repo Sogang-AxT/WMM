@@ -1,4 +1,4 @@
-"""학회 데모용 일주 관계 규칙. 점수와 주제는 전시를 위한 창작 설계다."""
+"""학회 데모용 일주 관계 규칙. 점수와 관계 분류는 전시를 위한 창작 설계다."""
 
 import argparse
 import json
@@ -14,16 +14,6 @@ SIX_HARMONIES = {frozenset(pair) for pair in ("자축", "인해", "묘술", "진
 SIX_CLASHES = {frozenset(pair) for pair in ("자오", "축미", "인신", "묘유", "진술", "사해")}
 STEM_POINTS = {"same": 5, "generating": 10, "controlling": -5}
 BRANCH_POINTS = {"harmony": 15, "clash": -15, "other": 0}
-STEM_TOPICS = {
-    "same": "닮은 감각을 알아보며 편안한 공감과 웃음을 나누기",
-    "generating": "서로의 장점을 북돋우며 함께 가능성을 넓혀 가기",
-    "controlling": "서로 다른 장점으로 새로운 시야와 균형을 선물하기",
-}
-BRANCH_TOPICS = {
-    "harmony": "작은 배려가 자연스러운 호흡과 든든한 응원으로 이어지기",
-    "clash": "각자의 속도와 색깔을 존중하며 함께 새로운 즐거움을 발견하기",
-    "other": "함께 나누는 작은 순간으로 둘만의 좋은 기억을 쌓아 가기",
-}
 
 
 def describe_pair(first: str, second: str) -> dict:
@@ -45,12 +35,11 @@ def describe_pair(first: str, second: str) -> dict:
         "pillar_a": a, "pillar_b": b, "first": first, "second": second,
         "raw_score": raw_score, "score": score, "rule_version": RULE_VERSION,
         "stem_relation": stem, "branch_relation": branch,
-        "topic": STEM_TOPICS[stem] + "; " + BRANCH_TOPICS[branch],
     }
 
 
 def validate_rule_record(row: dict) -> None:
-    """다른 버전/수정된 점수나 주제를 모델 및 DB에 섞지 않는다."""
+    """다른 버전/수정된 점수나 관계 분류를 모델 및 DB에 섞지 않는다."""
     expected = describe_pair(row["first"], row["second"])
     for field, value in expected.items():
         if row.get(field) != value or isinstance(row.get(field), bool):
@@ -63,7 +52,7 @@ def pair_manifest():
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="전시용 점수와 긍정적인 주제를 담은 1,830개 조합 저장")
+    parser = argparse.ArgumentParser(description="전시용 점수와 관계 분류를 담은 1,830개 조합 저장")
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     with args.output.open("x", encoding="utf-8") as output:

@@ -42,7 +42,7 @@ window.showCompatibility = data => {
       const f = Math.min(1, (t-now)/1100);
       byId('value').textContent = Math.round(data.score*(1-(1-f)**3));
       if (f < 1) requestAnimationFrame(count);
-      else requestAnimationFrame(() => parent.exhibit.playDialogue());
+      else setTimeout(() => parent.exhibit.playDialogue(), 3000);
     }
     requestAnimationFrame(count);
   }

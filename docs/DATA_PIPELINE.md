@@ -13,8 +13,8 @@
 ## 파일 역할
 
 - `day_pillar.py`: 양력 날짜 → 일주, 일주 두 개 → 정렬된 숫자 키. 입력 허용 범위는 현재 1900년부터 오늘까지다.
-- `compatibility.py`: 관계 분류, 원래 계산값(raw_score), 화면용 점수(score), 긍정적인 주제(topic)를 갖춘 1,830개 조합을 생성한다.
-- `generate_messages.py`: 확정된 점수·주제가 있는 조합에서 후보 문장을 생성한다. 원문·프롬프트·모델 revision·seed·라이브러리 버전을 JSONL로 보존한다.
+- `compatibility.py`: 관계 분류, 원래 계산값(raw_score), 화면용 점수(score)를 갖춘 1,830개 조합을 생성한다.
+- `generate_messages.py`: 확정된 점수·관계 분류가 있는 조합에서 후보 문장을 생성한다. 원문·프롬프트·모델 revision·seed·라이브러리 버전을 JSONL로 보존한다.
 - `message_policy.py`: 한 문장·길이·존댓말·부정적 표현·관계 단정 검사를 공유한다. 생성 시 검사 실패와 같은 실행 내 문장 중복은 최대 3회 재시도하며 모든 시도 원문을 보존한다.
 - `import_results.py`: 사람이 승인한 전체 1,830개만 트랜잭션으로 등록한다. 기존 키가 있으면 실패하며 덮어쓰지 않는다.
 - `result_repository.py`: 승인된 점수·문장 조회. 생년월일은 DB에 저장하지 않는다.
@@ -50,7 +50,7 @@
 1. MariaDB 서버를 전시 PC에 설치하고 SQL 클라이언트에서 `data/schema.sql`을 실행한다. 앱에는 SELECT 전용 계정, 등록 도구에는 INSERT 가능한 계정을 사용한다.
 2. 앱용 Python 환경에 `python -m pip install -r requirements-build.txt -r requirements-db.txt`로 의존성을 설치한다. MariaDB 드라이버 1.x는 환경에 따라 Connector/C가 필요할 수 있다.
 3. 앱을 실행하는 프로세스에 `WMM_DB_USER`, `WMM_DB_PASSWORD`를 설정한다. 기본 접속은 127.0.0.1:3306, DB는 wmm이다. 필요하면 `WMM_DB_HOST`, `WMM_DB_PORT`, `WMM_DB_NAME`으로 변경한다. 비밀번호를 소스나 Git에 저장하지 않는다.
-4. 준비된 `data/pairs.day-pillar-show-v1.jsonl`을 사용한다. 다시 만들려면 `python compatibility.py NEW_FILE.jsonl`로 새 파일에 저장한다. 원래 계산값·표시 점수·주제·버전이 자동으로 채워진다.
+4. 준비된 `data/pairs.day-pillar-show-v1.jsonl`을 사용한다. 다시 만들려면 `python compatibility.py NEW_FILE.jsonl`로 새 파일에 저장한다. 원래 계산값·표시 점수·관계 분류·버전이 자동으로 채워진다.
 5. [서버 실행 안내](SERVER_GENERATION.md)의 Python 3.11 / PyTorch 2.6.0 cu124 / Transformers 4.51.3 환경을 준비한다. 이는 드라이버 550.90.07에 맞춘 시작 설정이며 실제 서버 실행은 아직 검증하지 않았다.
 6. 먼저 30개를 생성한다. 전체는 `--limit 1830`이다. 첫 30행만 쓰는 것이 아니라 9가지 관계 분류를 골고루 뽑는다. revision 기본값 main은 실행 시 실제 SHA로 해석되어 모든 기록에 저장된다. 전체 생성 때는 표본에서 기록한 SHA를 지정한다. 1개 후보/조합이며, 다른 seed와 새 출력 파일로 추가 후보를 만들 수 있다.
 7. 후보 원본은 보존하고 별도 `approved.jsonl`에서 사람이 문장을 수정·선택한 뒤 각 행의 approved를 true로 바꾼다. 자동 형식 검사 통과는 내용 승인과 다르다. 최종 파일은 조합당 한 행이어야 한다.

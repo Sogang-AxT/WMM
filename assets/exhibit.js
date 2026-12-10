@@ -1,5 +1,4 @@
 const frame = document.querySelector('#scene');
-const ending = document.querySelector('#ending');
 let scene = '';
 let queue = Promise.resolve();
 
@@ -9,21 +8,24 @@ function enqueue(action) {
   queue = result.catch(error => console.error(error));
   return result;
 }
-async function openScene(name) {
+async function openScene(name, page = name + '.html') {
   scene = name;
   const loaded = new Promise(resolve => frame.onload = resolve);
-  frame.src = 'scenes/' + name + '.html';
+  frame.src = 'scenes/' + page;
   await loaded;
   frame.contentWindow.focus();
+}
+const openMovie = name => openScene(name, 'movie.html?clip=' + name);
+async function openBirthdays() {
+  await openScene('birthdays');
+  frame.contentDocument.querySelector('input').focus();
 }
 const api = () => window.pywebview.api;
 window.exhibit = {
   start: () => enqueue(async () => {
-    if (scene !== 'intro' && scene !== 'ending') return;
-    ending.hidden = true;
+    if (scene !== 'intro') return;
     await api().start();
-    await openScene('birthdays');
-    frame.contentDocument.querySelector('input').focus();
+    await openMovie('opening');
   }),
   confirm: (player, date) => enqueue(async () => {
     if (scene !== 'birthdays') return;
@@ -35,25 +37,26 @@ window.exhibit = {
     }
   }),
   playDialogue: () => enqueue(async () => {
-    if (scene === 'result') await openScene('dialogue');
+    if (scene === 'result') await openMovie('dialogue');
   }),
-  dialogueEnded: () => enqueue(async () => {
-    if (scene !== 'dialogue') return;
-    await api().show_result();
-    await openScene('touch');
+  movieEnded: name => enqueue(async () => {
+    if (scene !== name) return;
+    if (name === 'opening') await openBirthdays();
+    if (name === 'dialogue') {
+      await api().show_result();
+      await openScene('touch');
+    }
+    if (name === 'frenzy') await openMovie('ending-video');
+    if (name === 'ending-video') {
+      scene = 'ending';
+      await new Promise(resolve => setTimeout(resolve, 3000));
+      await openScene('intro');
+    }
   }),
   touch: player => enqueue(async () => {
     if (scene !== 'touch') return;
     frame.contentWindow.setSajuTouch(player, true);
-    if (await api().touch(player)) await openScene('gacha');
-  }),
-  led: level => enqueue(() => scene === 'gacha' && api().led(level)),
-  finish: () => enqueue(async () => {
-    if (scene !== 'gacha') return;
-    await api().finish();
-    scene = 'ending';
-    ending.hidden = false;
-    document.querySelector('#again').focus();
+    if (await api().touch(player)) await openMovie('frenzy');
   }),
   controllerEvent(line) {
     const parts = line.trim().split(/\s+/);
@@ -63,12 +66,12 @@ window.exhibit = {
     if (parts[0] === 'TOUCH' && parts.length === 2) return this.touch(player);
   }
 };
-document.querySelector('#again').onclick = window.exhibit.start;
 async function initialize() {
   await openScene('intro');
   const birthdays = await api().initial_birthdays();
   if (birthdays) {
-    await window.exhibit.start();
+    await api().start();
+    await openBirthdays();
     for (let i=0; i<2; i++) await window.exhibit.confirm(i+1, birthdays[i]);
   }
 }

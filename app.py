@@ -11,14 +11,12 @@ class ExhibitAPI:
     def __init__(self, birthdays=None, hardware=None):
         self._session = Session(hardware if hardware is not None else DummyHardware())
         self._birthdays = birthdays
-        self._level = 0
 
     def initial_birthdays(self):
         return self._birthdays
 
     def start(self):
         self._session.start()
-        self._level = 0
 
     def confirm(self, player, birthday):
         session = self._session
@@ -40,18 +38,7 @@ class ExhibitAPI:
         self._session.show_result()
 
     def touch(self, player):
-        self._session.touch(player)
-        return self._session.stage == "gacha"
-
-    def led(self, level):
-        if self._session.stage == "gacha" and self._level < level <= 5:
-            self._level = level
-            self._session.hardware.send(f"LED BOTH {level}")
-
-    def finish(self):
-        if self._session.stage == "gacha":
-            self._session.finish_gacha()
-            self._session.hardware.send("LED BOTH 0")
+        return self._session.touch(player)
 
 
 class ResultScreen:
