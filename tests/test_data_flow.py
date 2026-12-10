@@ -4,12 +4,14 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
+from app import ExhibitAPI
 from compatibility import describe_pair, pair_manifest, RULE_VERSION
 from day_pillar import PILLARS, calculate_day_pillar, pair_key
 from generate_messages import build_messages, generate_candidate, load_inputs, select_rows
 from import_results import load_approved
 from message_policy import STYLE_EXAMPLES, validation_issues
-from result_repository import lookup_result
+from exhibit import Session
+from result_repository import ANIMAL_IMAGES, lookup_result
 
 
 class DataFlowTests(unittest.TestCase):
@@ -38,36 +40,66 @@ class DataFlowTests(unittest.TestCase):
         for row in rows:
             self.assertEqual(pair_key(row["first"], row["second"]), pair_key(row["second"], row["first"]))
 
-    def test_repository_preserves_display_order_and_closes(self):
-        connection = Mock()
-        cursor = connection.cursor.return_value
-        cursor.fetchone.return_value = (80, "서로의 작은 발견을 나누며 오늘의 만남을 따뜻하게 채워 갑니다.")
-        result = lookup_result("경오", "갑자", connection_factory=lambda: connection)
-        self.assertEqual((result.first, result.second), ("경오", "갑자"))
-        self.assertEqual(cursor.execute.call_args.args[1], (*pair_key("갑자", "경오"), RULE_VERSION))
-        self.assertIn("approved = 1", cursor.execute.call_args.args[0])
-        cursor.close.assert_called_once()
-        connection.close.assert_called_once()
+    def test_animal_table_and_player_order(self):
+        self.assertEqual(set(PILLARS), set(ANIMAL_IMAGES))
+        for pillar, path in ANIMAL_IMAGES.items():
+            self.assertTrue(path.is_file(), pillar)
+        self.assertEqual(len(set(ANIMAL_IMAGES.values())), 60)
+        self.assertEqual(ANIMAL_IMAGES["갑자"].name, "푸른 쥐.png")
+        self.assertEqual(ANIMAL_IMAGES["정사"].name, "붉은 뱀.png")
+        result = lookup_result("경오", "갑자")
+        self.assertEqual((result.first, result.second, result.score), ("경오", "갑자", 80))
 
-    def test_repository_rejects_invalid_display_data(self):
-        for value in ((50, "서로의 작은 발견을 나누며 오늘의 만남을 따뜻하게 채워 갑니다."),
-                      (80, "최악의 궁합이므로 앞으로는 서로 조심해야 합니다.")):
-            connection = Mock()
-            connection.cursor.return_value.fetchone.return_value = value
+    def test_two_players_and_one_capsule_per_round(self):
+        hardware = Mock()
+        session = Session(hardware)
+        for count in (1, 2):
+            session.start()
+            session.touch(1)
             with self.assertRaises(ValueError):
-                lookup_result("갑자", "경오", connection_factory=lambda: connection)
-            connection.close.assert_called_once()
+                session.confirm(1, "2001-02-29")
+            session.confirm(2, "2000-02-01")
+            session.confirm(2, "2000-01-01")
+            self.assertEqual(session.stage, "birthdays")
+            session.confirm(1, "2000-01-01")
+            self.assertEqual((session.result.first, session.result.second), ("무오", "기축"))
+            self.assertEqual(session.stage, "analysis")
+            session.show_result()
+            session.touch(2)
+            session.touch(2)
+            session.finish_gacha()
+            self.assertEqual(session.stage, "result")
+            self.assertEqual(hardware.send.call_count, count-1)
+            session.touch(1)
+            self.assertEqual(session.stage, "gacha")
+            session.finish_gacha()
+            session.finish_gacha()
+            self.assertEqual(session.stage, "ending")
+            hardware.send.assert_called_with("DISPENSE 1")
+            self.assertEqual(hardware.send.call_count, count)
 
-    def test_missing_result_and_query_error_close_connection(self):
-        for error in (None, RuntimeError("query failed")):
-            connection = Mock()
-            cursor = connection.cursor.return_value
-            cursor.fetchone.return_value = None
-            cursor.execute.side_effect = error
-            with self.assertRaises(LookupError if error is None else RuntimeError):
-                lookup_result("갑자", "갑자", connection_factory=lambda: connection)
-            cursor.close.assert_called_once()
-            connection.close.assert_called_once()
+    def test_scene_bridge_resolves_images_and_finishes_once(self):
+        hardware = Mock()
+        api = ExhibitAPI(hardware=hardware)
+        api.start()
+        self.assertIn("error", api.confirm(1, "2000-02-30"))
+        self.assertEqual(api.confirm(2, "2000-02-01"), {})
+        data = api.confirm(1, "2000-01-01")
+        self.assertEqual([item["image"] for item in data["animals"]],
+                         ["../animals/노란 말.png", "../animals/노란 소.png"])
+        self.assertEqual(data["score"], describe_pair("무오", "기축")["score"])
+        api.show_result()
+        self.assertFalse(api.touch(2))
+        self.assertFalse(api.touch(2))
+        api.finish()
+        hardware.send.assert_not_called()
+        self.assertTrue(api.touch(1))
+        for level in (1, 1, 2, 3, 4, 5):
+            api.led(level)
+        api.finish()
+        api.finish()
+        self.assertEqual([call.args[0] for call in hardware.send.call_args_list],
+                         [f"LED BOTH {i}" for i in range(1, 6)] + ["DISPENSE 1", "LED BOTH 0"])
 
     def test_generation_blocks_pending_rules(self):
         with TemporaryDirectory() as folder:

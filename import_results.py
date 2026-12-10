@@ -2,12 +2,24 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from compatibility import pair_manifest, validate_rule_record
 from day_pillar import pair_key
 from message_policy import validation_issues
-from result_repository import connect
+
+def connect():
+    import mariadb
+
+    return mariadb.connect(
+        host=os.environ.get("WMM_DB_HOST", "127.0.0.1"),
+        port=int(os.environ.get("WMM_DB_PORT", "3306")),
+        user=os.environ["WMM_DB_USER"],
+        password=os.environ["WMM_DB_PASSWORD"],
+        database=os.environ.get("WMM_DB_NAME", "wmm"),
+        connect_timeout=5,
+    )
 
 
 def load_approved(path):

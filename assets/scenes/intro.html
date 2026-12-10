@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>인트로 영상</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;}
+body{display:flex;align-items:center;justify-content:center;}
+#screen{position:relative;width:min(100vw,56.2200957dvh);height:min(100dvh,177.87234vw);}
+#start{position:absolute;left:21%;top:82.4%;width:58%;height:10.4%;border:0;border-radius:999px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+#start:focus-visible{outline:3px solid #ffe7a4;outline-offset:3px;}
+#start:active{background:#ffde7c40;box-shadow:0 0 22px #ffcf77;}
+video{display:block;width:100%;height:100%;object-fit:contain;background:#000;}
+</style>
+</head>
+<body>
+<main id="screen"><video id="intro" autoplay muted loop playsinline preload="auto" aria-label="인트로 영상" src="intro.mp4"></video><button id="start" type="button" aria-label="시작하기"></button></main>
+<script>
+const video = document.getElementById('intro');
+video.muted = true;
+function playIntro(){video.play().catch(()=>{});}
+playIntro();
+document.querySelector('#start').onclick = () => parent.exhibit.start();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.code === 'Space') {
+    e.preventDefault();
+    parent.exhibit.start();
+  }
+});
+</script></body></html>

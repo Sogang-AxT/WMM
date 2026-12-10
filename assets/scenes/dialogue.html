@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도사 대사</title>
+<style>
+html, body, video { margin: 0; width: 100%; height: 100%; background: black; }
+video { display: block; object-fit: contain; }
+button { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: .7em 1.4em; border-radius: 2em; background: #f4cc82; color: #301811; }
+</style>
+<video playsinline preload="auto" aria-label="일주 궁합 도사 대사"></video>
+<button hidden>대사 영상 재생</button>
+<script>
+const video = document.querySelector('video');
+const button = document.querySelector('button');
+video.addEventListener('ended', () => parent.exhibit.dialogueEnded(), {once: true});
+video.addEventListener('playing', () => { button.hidden = true; });
+function playDialogue() {
+  video.play().catch(() => { button.hidden = false; });
+}
+button.onclick = playDialogue;
+video.src = '../일주궁합 대사(영상).mp4';
+playDialogue();
+</script>
+</html>

@@ -1,47 +1,28 @@
-"""로컬 MariaDB의 검수 완료 결과만 읽는다. 모델 추론은 실행하지 않는다."""
+"""전시 앱이 사용하는 일주별 동물 이미지와 궁합 조회."""
 
-import os
+from pathlib import Path
 
-from compatibility import RULE_VERSION, describe_pair
-from day_pillar import calculate_day_pillar, pair_key
-from message_policy import validation_issues
+from compatibility import describe_pair
+from day_pillar import BRANCHES, STEMS, PILLARS, calculate_day_pillar
 from result_model import Result
 
+ASSETS = Path(__file__).resolve().parent / "assets"
+ANIMAL_NAMES = dict(zip(BRANCHES, "쥐 소 호랑이 토끼 용 뱀 말 양 원숭이 닭 개 돼지".split()))
+STEM_COLORS = dict(zip(STEMS, ("푸른", "푸른", "붉은", "붉은", "노란", "노란", "흰", "흰", "검은", "검은")))
+ANIMAL_IMAGES = {
+    pillar: ASSETS / "animals" / f"{STEM_COLORS[pillar[0]]} {ANIMAL_NAMES[pillar[1]]}.png"
+    for pillar in PILLARS
+}
+ADVICE = {
+    "same": "닮은 점 하나를 찾아 서로에게 말해 보거라.",
+    "generating": "오늘은 서로의 장점을 하나씩 칭찬해 보거라.",
+    "controlling": "서로 다른 점에서 배운 것을 이야기해 보거라.",
+}
 
-def connect():
-    import mariadb
 
-    return mariadb.connect(
-        host=os.environ.get("WMM_DB_HOST", "127.0.0.1"),
-        port=int(os.environ.get("WMM_DB_PORT", "3306")),
-        user=os.environ["WMM_DB_USER"],
-        password=os.environ["WMM_DB_PASSWORD"],
-        database=os.environ.get("WMM_DB_NAME", "wmm"),
-        connect_timeout=5,
-    )
-
-
-def lookup_result(first: str, second: str, *, connection_factory=connect) -> Result:
-    key = pair_key(first, second)
-    connection = connection_factory()
-    try:
-        cursor = connection.cursor()
-        try:
-            cursor.execute(
-                "SELECT score, message FROM compatibility_results "
-                "WHERE pillar_a = ? AND pillar_b = ? AND approved = 1 AND rule_version = ?",
-                (*key, RULE_VERSION),
-            )
-            row = cursor.fetchone()
-        finally:
-            cursor.close()
-    finally:
-        connection.close()
-    if row is None:
-        raise LookupError(f"{first}·{second}의 검수 완료 결과가 없습니다.")
-    if float(row[0]) != describe_pair(first, second)["score"] or validation_issues(row[1]):
-        raise ValueError("DB 결과가 현재 전시용 점수·문장 규칙과 일치하지 않습니다.")
-    return Result(first, second, float(row[0]), row[1])
+def lookup_result(first: str, second: str) -> Result:
+    relation = describe_pair(first, second)
+    return Result(first, second, relation["score"], ADVICE[relation["stem_relation"]])
 
 
 def result_for_birthdays(first: str, second: str) -> Result:
