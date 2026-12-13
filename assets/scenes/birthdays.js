@@ -55,3 +55,22 @@ document.querySelector('#form').onsubmit = async e => {
   }
   if (!locked.size) error.textContent = '생년월일을 입력하세요.';
 };
+
+// Independent player fields: eight digits auto-confirm (YYYYMMDD).
+window.hardwareDigit = (player, digit) => {
+  if (locked.has(player)) return null;
+  const fs = fields(player);
+  const input = fs.find(field => field.value.length < field.maxLength);
+  if (!input) return null;
+  input.value += digit;
+  input.dispatchEvent(new Event('input'));
+  if (fs.every(field => field.value.length === field.maxLength))
+    return fs.map(field => field.value).join('-');
+  return null;
+};
+window.clearHardwareBirthday = player => {
+  if (locked.has(player)) return;
+  fields(player).forEach(field => field.value = '');
+  fields(player)[0].focus();
+  panel(player).querySelector('.status').textContent = '다시 입력';
+};

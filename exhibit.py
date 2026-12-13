@@ -18,12 +18,16 @@ class Session:
         self.pillars = {}
         self.touched = set()
         self.result = None
+        self.dispensed = False
+        self.frenzy_started = False
 
     def start(self):
         if self.stage in ("intro", "ending"):
             self.pillars.clear()
             self.touched.clear()
             self.result = None
+            self.dispensed = False
+            self.frenzy_started = False
             self.stage = "birthdays"
 
     def confirm(self, player, birthday):
@@ -43,6 +47,12 @@ class Session:
             self.touched.add(player)
             if len(self.touched) == 2:
                 self.stage = "ending"
-                self.hardware.send("DISPENSE 1")
                 return True
         return False
+
+    def dispense(self):
+        if self.stage != "ending" or self.dispensed:
+            return False
+        self.dispensed = True
+        self.hardware.send("DISPENSE 1")
+        return True

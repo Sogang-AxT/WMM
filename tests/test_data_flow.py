@@ -72,6 +72,9 @@ class DataFlowTests(unittest.TestCase):
             session.touch(1)
             session.touch(2)
             self.assertEqual(session.stage, "ending")
+            self.assertEqual(hardware.send.call_count, count-1)
+            self.assertTrue(session.dispense())
+            self.assertFalse(session.dispense())
             hardware.send.assert_called_with("DISPENSE 1")
             self.assertEqual(hardware.send.call_count, count)
 
@@ -91,7 +94,15 @@ class DataFlowTests(unittest.TestCase):
         hardware.send.assert_not_called()
         self.assertTrue(api.touch(1))
         self.assertFalse(api.touch(1))
-        hardware.send.assert_called_once_with("DISPENSE 1")
+        hardware.send.assert_not_called()
+        self.assertTrue(api.frenzy_frame(0, 12))
+        self.assertTrue(api.frenzy_frame(150, 100))
+        self.assertEqual([c.args[0] for c in hardware.send.call_args_list],
+                         ["FX_START", "FX_FRAME 0 12", "FX_FRAME 150 100"])
+        self.assertTrue(api.frenzy_end())
+        self.assertFalse(api.frenzy_frame(150, 100))
+        self.assertFalse(api.dispense())
+        self.assertEqual(hardware.send.call_count, 3)
 
     def test_generation_blocks_pending_rules(self):
         with TemporaryDirectory() as folder:

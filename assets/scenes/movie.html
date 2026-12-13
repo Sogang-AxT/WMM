@@ -10,20 +10,46 @@ button { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50
 </style>
 <video playsinline preload="auto" aria-label="일주 궁합 도사 대사"></video>
 <button hidden>영상 재생</button>
+<script src="../frenzy-cues.js"></script>
 <script>
 const video = document.querySelector('video');
 const button = document.querySelector('button');
 const clips = {
-  'opening': ['인트로', '../오복동_인트로.mp4'],
-  'dialogue': ['도사 대사', '../오복동_일주궁합(중간).mp4'],
-  'frenzy': ['미쳐가는 중', '../오복동_미쳐가는중.mp4'],
-  'ending-video': ['엔딩 대사', '../오복동_엔딩.mp4'],
+  'opening': ['인트로', '../오복동_인트로.mp4'],
+  'dialogue': ['도사 대사', '../오복동_일주궁합(중간).mp4'],
+  'frenzy': ['미쳐가는 중', '../오복동_미쳐가는중.mp4'],
+  'ending-video': ['엔딩 대사', '../오복동_엔딩.mp4'],
 };
 const scene = new URLSearchParams(location.search).get('clip');
 const [title, source] = clips[scene];
 document.title = title;
 video.setAttribute('aria-label', title);
-video.addEventListener('ended', () => parent.exhibit.movieEnded(scene), {once: true});
+if (scene === 'frenzy') {
+let lastCue = -1, pending = null, stopped = false;
+function syncFx() {
+  if (scene !== 'frenzy' || stopped || video.paused || video.ended || pending) return;
+  const cues = window.frenzyCues;
+  if (!Array.isArray(cues) || !cues.length) return;
+  const i = Math.min(cues.length - 1, Math.floor(video.currentTime * 10));
+  if (i <= lastCue) return;
+  const [count, energy] = cues[i];
+  pending = Promise.resolve(parent.exhibit.frenzyFrame(count, energy))
+    .then(ok => { if (ok) lastCue = i; })
+    .catch(error => console.error('FX sync', error))
+    .finally(() => { pending = null; });
+}
+const fxTimer = scene === 'frenzy' ? setInterval(syncFx, 50) : null;
+video.addEventListener('playing', syncFx);
+addEventListener('pagehide', () => { stopped = true; clearInterval(fxTimer); });
+video.addEventListener('ended', async () => {
+  stopped = true; clearInterval(fxTimer);
+  if (pending) await pending;
+  // Do not force a mechanical release if a cue was missed or playback aborted.
+  parent.exhibit.movieEnded(scene);
+}, {once: true});
+} else {
+  video.addEventListener('ended', () => parent.exhibit.movieEnded(scene), {once: true});
+}
 video.addEventListener('playing', () => { button.hidden = true; });
 function playDialogue() {
   video.play().catch(() => { button.hidden = false; });
