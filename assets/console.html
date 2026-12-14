@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WMM · ESP32 연결 콘솔</title>
+<body>
+<script>
+function startPanel() {
+  const script = document.createElement('script');
+  script.src = 'hardware-panel.js';
+  document.body.append(script);
+}
+function startDesktop() {
+  const api = window.pywebview.api;
+  window.wmmPorts = () => api.hardware_ports();
+  window.wmmHardwareStatus = () => api.hardware_status();
+  window.wmmConfigure = (mode, ports) => api.hardware_configure(mode, ports);
+  startPanel();
+}
+if (location.search !== '?browser') {
+  if (window.pywebview?.api) startDesktop();
+  else window.addEventListener('pywebviewready', startDesktop, {once:true});
+} else {
+  window.name = 'wmmConsole';
+  const bridge = document.createElement('script');
+  bridge.src = 'bridge.js';
+  bridge.onload = startPanel;
+  document.body.append(bridge);
+}
+</script>
+</body></html>
