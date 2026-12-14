@@ -1,11 +1,20 @@
 #include <Arduino.h>
 #include <Adafruit_NeoPixel.h>
+#include <ESP32Servo.h>
 #include <stdio.h>
 #include <string.h>
 
 constexpr int N = 150;
 Adafruit_NeoPixel a(N,25,NEO_GRB+NEO_KHZ800);
 Adafruit_NeoPixel b(N,26,NEO_GRB+NEO_KHZ800);
+// Servo: direct 90-degree movement, return command after 500 ms.
+constexpr int SERVO_PIN=27;
+constexpr int SERVO_CLOSED=20, SERVO_OPEN=110;
+constexpr uint32_t SERVO_HOLD_MS=500, SERVO_RETURN_MS=500;
+Servo gate;
+enum ServoPhase { SERVO_IDLE, SERVO_HOLDING, SERVO_RETURNING };
+ServoPhase servoPhase=SERVO_IDLE;
+uint32_t servoAt=0;
 bool active=false, full=false;
 int lit=0;
 char buf[96]; size_t used=0; bool overflow=false;
@@ -21,15 +30,41 @@ void draw(int energy){
   }
   a.show(); b.show();
 }
+void openGate(){
+  gate.write(SERVO_OPEN);
+  servoPhase=SERVO_HOLDING;
+  servoAt=millis();
+  Serial.println("EVENT SERVO_OPEN");
+}
+void updateServo(){
+  uint32_t now=millis();
+  if(servoPhase==SERVO_HOLDING && uint32_t(now-servoAt)>=SERVO_HOLD_MS){
+    gate.write(SERVO_CLOSED);
+    servoPhase=SERVO_RETURNING;
+    servoAt=now;
+    Serial.println("EVENT SERVO_RETURN");
+  }else if(servoPhase==SERVO_RETURNING && uint32_t(now-servoAt)>=SERVO_RETURN_MS){
+    servoPhase=SERVO_IDLE;
+    Serial.println("EVENT FX_DONE");
+  }
+}
 void handle(const char *s){
   if(!strcmp(s,"WHO")){Serial.println("ROLE FX");return;}
   if(!strcmp(s,"RESET")){
-    active=false; full=false; lit=0; draw(0);
+    active=false; full=false; lit=0;
+    servoPhase=SERVO_IDLE; gate.write(SERVO_CLOSED); draw(0);
     Serial.println("EVENT FX_RESET");return;
   }
   if(!strcmp(s,"FX_START")){
+    if(active || servoPhase!=SERVO_IDLE) return;
     active=true; full=false; lit=0; draw(0);
     Serial.println("EVENT FX_START");return;
+  }
+  // Manual test only while idle; no LED or application required.
+  if(!strcmp(s,"SERVO_TEST")){
+    if(!active && servoPhase==SERVO_IDLE) openGate();
+    else Serial.println("ERR BUSY");
+    return;
   }
   int count,energy; char extra;
   if(sscanf(s,"FX_FRAME %d %d %c",&count,&energy,&extra)==2 && count>=0 && count<=N && energy>=0 && energy<=100){
@@ -37,7 +72,7 @@ void handle(const char *s){
     if(count>lit)lit=count;
     draw(energy);
     Serial.printf("EVENT LED %d/150 ENERGY %d\n",lit,energy);
-    if(lit==N&&!full){full=true;Serial.println("EVENT LED_FULL");Serial.println("EVENT FX_DONE");}
+    if(lit==N&&!full){full=true;Serial.println("EVENT LED_FULL");openGate();}
     return;
   }
   Serial.print("ERR UNKNOWN ");Serial.println(s);
@@ -45,6 +80,9 @@ void handle(const char *s){
 void setup(){
   Serial.begin(115200);
   a.begin(); b.begin(); a.setBrightness(50); b.setBrightness(50);
+  gate.setPeriodHertz(50);
+  gate.attach(SERVO_PIN,1000,2000);
+  gate.write(SERVO_CLOSED);
   draw(0); Serial.println("ROLE FX");
 }
 void loop(){
@@ -58,5 +96,6 @@ void loop(){
       if(used<sizeof(buf)-1)buf[used++]=c;else overflow=true;
     }
   }
+  updateServo();
   delay(1);
 }

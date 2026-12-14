@@ -74,17 +74,64 @@ class ExhibitAPI:
         return self._session.dispense()
 
 
+class DesktopAPI(ExhibitAPI):
+    def hardware_status(self):
+        return self._hardware.status()
+
+    def hardware_ports(self):
+        return self._hardware.list_ports()
+
+    def hardware_configure(self, mode, ports):
+        self._hardware.configure(mode, ports)
+        return self._hardware.status()
+
+    def start(self):
+        self._hardware.start_game(super().start)
+
+    def hardware_scene(self, name):
+        self._hardware.set_scene(name)
+        super().hardware_scene(name)
+
+
 class ResultScreen:
     def __init__(self, birthdays=None, hardware=None):
         import webview
 
         height = min(920, webview.screens[0].height - 90)
-        self.api = ExhibitAPI(birthdays, hardware)
+        from hardware_manager import HardwareManager
+        if hardware is None:
+            hardware = HardwareManager()
+        hardware.run(self)
+        self.api = DesktopAPI(birthdays, hardware)
+        self.console = None
+        self.api.open_console = self.open_console
         self.window = webview.create_window(
             "WMM · 사주 궁합 머신", str(ASSETS / "index.html"),
             width=round(height*941/1671), height=height, min_size=(300, 450),
             background_color="#100a10", js_api=self.api,
         )
+
+        self.window.events.closed += self.close_console
+        self.open_console()
+
+    def open_console(self):
+        import webview
+
+        if self.console in webview.windows:
+            self.console.restore()
+            self.console.show()
+            return
+        self.console = webview.create_window(
+            "WMM · ESP32 연결 콘솔", str(ASSETS / "console.html"),
+            width=440, height=660, min_size=(300, 360),
+            background_color="#18181b", js_api=self.api,
+        )
+
+    def close_console(self):
+        import webview
+
+        if self.console in webview.windows:
+            self.console.destroy()
 
     def controller_event(self, line):
         """입력 보드에서 받은 한 줄을 화면 입력과 같은 순서로 처리한다."""
@@ -92,7 +139,15 @@ class ResultScreen:
 
 
 if __name__ == "__main__":
-    import webview
+    import sys
+    try:
+        import webview
+    except ModuleNotFoundError as exc:
+        if sys.platform != "darwin" or exc.name != "webview":
+            raise
+        from browser_app import main
+        main()
+        raise SystemExit(0)
 
     parser = argparse.ArgumentParser(description="WMM 사주 궁합 머신")
     parser.add_argument("--birthdays", nargs=2, metavar=("FIRST", "SECOND"))
@@ -101,14 +156,12 @@ if __name__ == "__main__":
     parser.add_argument("--fx", help="FX COM port, e.g. COM5")
     args = parser.parse_args()
     ports = {k: v for k,v in (("P1",args.p1),("P2",args.p2),("FX",args.fx)) if v}
-    if ports:
-        from serial_hardware import SerialHardware
-        hardware = SerialHardware(ports)
-        screen = ResultScreen(args.birthdays, hardware)
-        try:
-            webview.start(hardware.run, (screen,))
-        finally:
-            hardware.close()
-    else:
-        screen = ResultScreen(args.birthdays)
+    from hardware_manager import HardwareManager
+    hardware = HardwareManager()
+    screen = ResultScreen(args.birthdays, hardware)
+    try:
+        if ports:
+            hardware.configure("manual", ports)
         webview.start()
+    finally:
+        hardware.close()

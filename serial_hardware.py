@@ -7,7 +7,7 @@ class SerialHardware:
     def __init__(self, ports, allow_partial=False, auto_ports=None):
         import serial
         if len(set(v.upper() for v in ports.values())) != len(ports):
-            raise ValueError("Each board needs a different COM port")
+            raise ValueError("Each board needs a different serial port")
         self.ports = {}
         self.stop = threading.Event()
         self.ready = threading.Event()

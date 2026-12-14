@@ -1,5 +1,5 @@
 """Local browser alternative to pywebview; Python standard library + optional pyserial."""
-import argparse, json, queue, re, secrets, threading, webbrowser, traceback, os
+import argparse, json, queue, re, secrets, threading, webbrowser, traceback, os, sys, subprocess
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -103,6 +103,7 @@ BRIDGE=r"""
   window.wmmHardwareStatus=async()=>{ const res=await fetch('/hardware-status',{headers,cache:'no-store'}); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); };
   window.wmmPorts=async()=>{const res=await fetch('/hardware-ports',{headers,cache:'no-store'});return res.json();};
   window.wmmConfigure=async(mode,ports={})=>{const res=await fetch('/hardware-configure',{method:'POST',headers,body:JSON.stringify({mode,ports})});const data=await res.json();if(!res.ok)throw new Error(data.error);return data;};
+  if (location.pathname === '/console.html') return;
   const methods=['initial_birthdays','start','confirm','show_result','touch','hardware_scene','wait_charge','dispense','frenzy_frame','frenzy_end'];
   window.pywebview={api:Object.fromEntries(methods.map(method=>[method,async (...args)=>{
     const res=await fetch('/api',{method:'POST',headers,body:JSON.stringify({method,args})});
@@ -134,7 +135,20 @@ def main():
         print('WMM is running:',url,flush=True)
         print('Keep this console open. Close it to stop the app.',flush=True)
         print('If the browser does not open, paste the URL into Chrome or Edge.',flush=True)
-        threading.Timer(0.4,lambda: webbrowser.open(url)).start()
+        console_url=url.replace("browser.html", "console.html?browser")
+        print("ESP32 console:", console_url, flush=True)
+        def open_browser():
+            if sys.platform == 'darwin':
+                # Chrome matches the previously working Windows browser; fall back to default.
+                try:
+                    subprocess.run(['/usr/bin/open', '-a', 'Google Chrome', url], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    subprocess.run(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--new-window', console_url], check=True)
+                    return
+                except (OSError, subprocess.CalledProcessError):
+                    pass
+            webbrowser.open(url)
+            webbrowser.open_new(console_url)
+        threading.Timer(0.4, open_browser).start()
         server.serve_forever()
     except KeyboardInterrupt: pass
     finally:

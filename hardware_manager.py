@@ -1,5 +1,6 @@
 """Reconfigurable local USB bridge. Connection changes only on the intro screen."""
 import threading
+import sys
 import time
 from serial_hardware import SerialHardware
 
@@ -21,8 +22,20 @@ class HardwareManager:
         try:
             from serial.tools import list_ports
         except ImportError:
-            return {'ports': [], 'error': 'pyserial 미설치: START_WMM.bat를 다시 실행하세요.'}
-        return {'ports': [dict(port=p.device, description=p.description or '', usb=bool(p.vid is not None or 'USB' in (p.hwid or '').upper() or 'USB' in (p.description or '').upper())) for p in list_ports.comports()]}
+            return {'ports': [], 'error': 'pyserial 미설치: START_WMM.command 또는 START_WMM.bat를 다시 실행하세요.'}
+        devices = list(list_ports.comports())
+        if sys.platform == 'darwin':
+            # Prefer outgoing callout devices; tty aliases can block or duplicate a board.
+            devices = [p for p in devices if p.device.startswith('/dev/cu.')]
+            devices = [p for p in devices if 'bluetooth' not in p.device.lower() and 'debug-console' not in p.device.lower()]
+        rows = []
+        for p in devices:
+            usb = bool(p.vid is not None or 'USB' in (p.hwid or '').upper() or 'USB' in (p.description or '').upper())
+            if sys.platform == 'darwin':
+                name = p.device.lower()
+                usb = usb or any(part in name for part in ('usbserial', 'usbmodem', 'wchusbserial', 'slab_usbtouart', 'cp210', 'ch340', 'ch910'))
+            rows.append(dict(port=p.device, description=p.description or '', usb=usb))
+        return {'ports': rows}
 
     def status(self):
         with self.lock:
@@ -41,12 +54,12 @@ class HardwareManager:
                 allowed = {p['port'] for p in listing['ports']}
                 if mode == 'auto':
                     auto = [p['port'] for p in listing['ports'] if p['usb']]
-                    if not auto: raise ValueError('USB COM 포트가 없습니다. 새로고침 후 수동 선택하세요.')
+                    if not auto: raise ValueError('USB 시리얼 포트가 없습니다. 새로고침 후 수동 선택하세요.')
                     ports = {}
                 else:
                     auto = None
-                    if not isinstance(ports,dict) or any(r not in ROLES or v not in allowed for r,v in ports.items()): raise ValueError('목록에 있는 COM 포트만 선택하세요.')
-                    if not ports or len(set(ports.values())) != len(ports): raise ValueError('서로 다른 COM 포트를 선택하세요.')
+                    if not isinstance(ports,dict) or any(r not in ROLES or v not in allowed for r,v in ports.items()): raise ValueError('목록에 있는 시리얼 포트만 선택하세요.')
+                    if not ports or len(set(ports.values())) != len(ports): raise ValueError('서로 다른 시리얼 포트를 선택하세요.')
             else: auto = None
             self.busy = True
             self.notes = []

@@ -12,4 +12,8 @@ main{position:absolute;z-index:3;top:215px;left:80px;width:781px;text-align:cent
 <script>
 const W=941,H=1671,stage=document.querySelector('#stage'),vp=document.querySelector('#viewport');function resize(){const s=Math.min(innerWidth/W,innerHeight/H);vp.style.width=W*s+'px';vp.style.height=H*s+'px';stage.style.transform=`scale(${s})`}addEventListener('resize',resize);resize();
 const pts=[[148,27,47],[304,69,42],[635,65,46],[793,29,38],[20,290,32],[919,498,32],[19,850,39],[920,1190,40],[45,1570,44],[840,1594,50],[470,1652,41],[117,419,32],[824,419,32],[185,1001,39],[756,1001,45]];const sparks=document.querySelector('#sparkles');pts.forEach(([x,y,s],i)=>{const el=document.createElement('i');el.className='spark';el.style.cssText=`left:${x}px;top:${y}px;--s:${s}px;--d:${2.7+(i%5)*.41}s;--delay:${-i*.53}s`;sparks.append(el)});
-</script><script src="birthdays.js"></script></body></html>
+</script><script src="birthdays.js"></script>
+<audio id="music" src="../루프.mp3" loop preload="auto"></audio>
+<button type="button" id="enable-music" style="position:fixed;right:3%;bottom:2%" hidden>음악 켜기</button>
+<script src="scene-music.js"></script>
+</body></html>

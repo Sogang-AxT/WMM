@@ -2,6 +2,25 @@ const frame = document.querySelector('#scene');
 let scene = '';
 let queue = Promise.resolve();
 
+const isMac = /Mac/i.test(navigator.platform);
+function handleConsoleShortcut(event) {
+  const modifier = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (!modifier || event.altKey || event.shiftKey || event.code !== 'KeyT') return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.repeat) return;
+
+  if (window.pywebview?.api?.open_console) {
+    window.pywebview.api.open_console();
+  } else {
+    window.open('console.html?browser', 'wmmConsole', 'popup,width=440,height=660')?.focus();
+  }
+}
+window.addEventListener('keydown', handleConsoleShortcut, true);
+frame.addEventListener('load', () => {
+  frame.contentWindow.addEventListener('keydown', handleConsoleShortcut, true);
+});
+
 // 두 컨트롤러가 동시에 보내는 입력도 수신 순서대로 세션에 반영한다.
 function enqueue(action) {
   const result = queue.then(action);
@@ -55,6 +74,9 @@ window.exhibit = {
     }
     if (name === 'frenzy') {
       await api().frenzy_end();
+      await openMovie('capsule-guide');
+    }
+    if (name === 'capsule-guide') {
       await openMovie('ending-video');
     }
     if (name === 'ending-video') {

@@ -18,12 +18,41 @@ const clips = {
   'opening': ['인트로', '../오복동_인트로.mp4'],
   'dialogue': ['도사 대사', '../오복동_일주궁합(중간).mp4'],
   'frenzy': ['미쳐가는 중', '../오복동_미쳐가는중.mp4'],
+  'capsule-guide': ['캡슐 확인', '../가이드_캡슐확인.mp4'],
   'ending-video': ['엔딩 대사', '../오복동_엔딩.mp4'],
 };
 const scene = new URLSearchParams(location.search).get('clip');
 const [title, source] = clips[scene];
 document.title = title;
 video.setAttribute('aria-label', title);
+const soundtrack = {opening: '../루프.mp3', 'ending-video': '../엔딩.mp3'};
+if (soundtrack[scene]) {
+  const music = new Audio(soundtrack[scene]);
+  music.loop = true;
+  const enableMusic = document.createElement('button');
+  enableMusic.textContent = '음악 켜기';
+  enableMusic.hidden = true;
+  document.body.append(enableMusic);
+  async function playMusic() {
+    if (video.paused || video.ended) return;
+    try {
+      await music.play();
+      enableMusic.hidden = true;
+    } catch (error) {
+      if (error.name === 'NotAllowedError') enableMusic.hidden = false;
+    }
+  }
+  function pauseMusic() {
+    music.pause();
+    enableMusic.hidden = true;
+  }
+  enableMusic.onclick = playMusic;
+  video.addEventListener('playing', playMusic);
+  for (const event of ['pause', 'waiting', 'seeking', 'ended', 'error']) {
+    video.addEventListener(event, pauseMusic);
+  }
+  addEventListener('pagehide', pauseMusic);
+}
 if (scene === 'frenzy') {
 let lastCue = -1, pending = null, stopped = false;
 function syncFx() {
@@ -49,6 +78,10 @@ video.addEventListener('ended', async () => {
 }, {once: true});
 } else {
   video.addEventListener('ended', () => parent.exhibit.movieEnded(scene), {once: true});
+  if (scene === 'capsule-guide') {
+    // 가이드 파일이 없거나 재생할 수 없으면 엔딩으로 진행한다.
+    video.addEventListener('error', () => parent.exhibit.movieEnded(scene), {once: true});
+  }
 }
 video.addEventListener('playing', () => { button.hidden = true; });
 function playDialogue() {

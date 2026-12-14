@@ -38,4 +38,8 @@ if (!touch[1] || !touch[2]) waitForTouch();
 const el=document.querySelector('#p'+player);el.classList.toggle('active',touch[player]);el.querySelector('button').setAttribute('aria-pressed',String(touch[player]));document.querySelector('#status'+player).textContent=touch[player]?'인식 완료':'인식 대기';const both=touch[1]&&touch[2];document.querySelector('#hint').textContent=both?'두 사람의 터치가 확인되었습니다':(touch[1]||touch[2])?'다른 플레이어의 터치를 기다리는 중':'두 사람의 터치를 기다리는 중';if(both&&!ready){ready=true;window.dispatchEvent(new CustomEvent('saju:touch-ready',{detail:{player1:true,player2:true}}));}if(!both)ready=false;}window.setSajuTouch=setTouch;addEventListener('keydown', e => {
   if (!e.repeat && ['1','2'].includes(e.key)) parent.exhibit.touch(Number(e.key));
 });
-</script></body></html>
+</script>
+<audio id="music" src="../루프.mp3" loop preload="auto"></audio>
+<button type="button" id="enable-music" style="position:fixed;right:3%;bottom:2%" hidden>음악 켜기</button>
+<script src="scene-music.js"></script>
+</body></html>
