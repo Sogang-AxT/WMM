@@ -18,8 +18,78 @@
     const sel=document.createElement('select'); sel.setAttribute('aria-label',role+' 시리얼 포트');
     sel.add(new Option('미연결','')); inputs[role]=sel;label.append(sel);selects.append(label);
   }
-  let working=false, allowed=true;
-  function disable(){for(const b of panel.querySelectorAll('button, select'))b.disabled=working||!allowed;}
+  const tests=document.createElement('section');
+  tests.className='hw-card';
+  tests.innerHTML=`
+    <h2>개별 테스트</h2>
+    <p>인트로에서만 FX 조작 가능 · 서보 작동 시 캡슐이 나올 수 있습니다.</p>
+    <div id="motor"></div>
+    <p>LED · 선택한 스트립만 3초간 점등</p>
+    <div id="strips"></div>
+    <label>LED 번호 <input id="pixel" type="number" min="1" max="150" value="1" required></label>
+    <span id="pixels"></span>
+    <p>가상 숫자 입력 · 인트로에서는 게임 시작, 생년월일 화면에서는 실제 입력으로 반영됩니다.</p>
+    <div id="keys"></div>
+    <p>버튼 조회 시 최근 RX의 KEYS 뒤에 눌린 번호가 표시됩니다.</p>
+    <div id="feedback" role="status"></div>`;
+  boards.before(tests);
+  css.textContent+=`
+    #hw-panel #pixel{width:54px;background:#27272a;color:white;padding:5px;border:1px solid #52525b;border-radius:5px}
+    #hw-panel section button{margin:2px;padding:5px 8px}
+    #hw-panel section button:enabled:hover{background:#444451}
+    #hw-panel #motor button{color:#fcd34d}
+    #hw-panel #feedback{color:#93c5fd;min-height:21px}
+    #hw-panel .digits{display:grid;grid-template-columns:repeat(10,1fr)}
+    #hw-panel .digits button{padding:6px 0}`;
+  const feedback=tests.querySelector('#feedback');
+  const pixel=tests.querySelector('#pixel');
+  let working=false, allowed=false, scene='', connected=new Set(), motorUntil=0;
+  function disable(){
+    for(const b of panel.querySelectorAll('button, select, input')){
+      const {role,action}=b.dataset;
+      const available=action==='key' ? ['intro','birthdays'].includes(scene)
+        : action==='keys' ? connected.has(role)
+        : allowed && (!role || connected.has(role));
+      b.disabled=working || !available || (action==='servo' && Date.now()<motorUntil);
+    }
+  }
+  function addTest(container,label,role,action,value=null){
+    const button=document.createElement('button');
+    button.textContent=label;
+    Object.assign(button.dataset,{role,action});
+    button.onclick=async()=>{
+      if(value===pixel && !pixel.reportValidity()) return;
+      working=true;
+      disable();
+      try{
+        feedback.textContent=await window.wmmTest(role,action,value===pixel ? pixel.valueAsNumber : value);
+        if(action==='servo'){
+          motorUntil=Date.now()+1100;
+          setTimeout(disable,1100);
+        }
+      }catch(e){feedback.textContent=e.message;}
+      finally{working=false;disable();}
+    };
+    container.append(button);
+  }
+  for(const pin of [27,14]){
+    addTest(tests.querySelector('#motor'),'GPIO '+pin+' · 1회 작동','FX','servo',pin);
+  }
+  for(const strip of ['A','B']){
+    addTest(tests.querySelector('#strips'),strip+' 전체 · '+(strip==='A'?25:26)+'번 핀','FX',strip,0);
+    addTest(tests.querySelector('#pixels'),strip+' 한 칸','FX',strip,pixel);
+  }
+  addTest(tests.querySelector('#strips'),'모두 끄기','FX','off');
+  for(const role of ['P1','P2']){
+    const row=document.createElement('div');
+    row.textContent=role+' ';
+    addTest(row,'실제 버튼 조회',role,'keys');
+    const digits=document.createElement('div');
+    digits.className='digits';
+    for(let i=0;i<10;i++) addTest(digits,String(i),role,'key',i);
+    tests.querySelector('#keys').append(row,digits);
+  }
+  disable();
   async function scan(){
     const data=await window.wmmPorts();
     for(const role of roleIds){const sel=inputs[role],prev=sel.value;sel.replaceChildren(new Option('미연결',''));for(const p of data.ports)sel.add(new Option(p.port+' — '+p.description,p.port));if(data.ports.some(p=>p.port===prev))sel.value=prev;}
@@ -40,7 +110,11 @@
     try {
       const data=await window.wmmHardwareStatus();
       const n=data.boards.filter(b=>b.state==='connected').length;
-      mode.textContent=data.busy?'연결 작업 중…':`하드웨어 · ${n}/3 보드 연결`+(data.scene!=='intro'?' · 연결 변경은 인트로에서':'');allowed=data.scene==='intro'&&!data.busy;disable();
+      mode.textContent=data.busy?'연결 작업 중…':`하드웨어 · ${n}/3 보드 연결`+(data.scene!=='intro'?' · 연결 변경은 인트로에서':'');
+      scene=data.busy?'':data.scene;
+      allowed=scene==='intro';
+      connected=new Set(data.boards.filter(b=>!data.busy && b.state==='connected').map(b=>b.role));
+      disable();
       boards.replaceChildren();
       for(const b of data.boards){
         const item=document.createElement('div');item.className='hw-card';
@@ -51,7 +125,7 @@
         const log=document.createElement('div');log.className='hw-log';log.textContent=`최근 RX: ${b.last||'아직 없음'} (${b.count}회)`;item.append(log);
         if(b.error){const err=document.createElement('p');err.className='hw-error';err.textContent=b.error;item.append(err);}boards.append(item);
       }
-    } catch(e){mode.textContent='앱 서버 연결 끊김 · 실행 창 확인';boards.replaceChildren();}
+    } catch(e){scene='';allowed=false;connected.clear();disable();mode.textContent='앱 서버 연결 끊김 · 실행 창 확인';boards.replaceChildren();}
     setTimeout(refresh,700);
   }
   refresh();

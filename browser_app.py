@@ -49,11 +49,14 @@ def build_server(hardware=None, birthdays=None, port=0):
                 self.send_response(200); self.send_header('Content-Type','application/javascript; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(b); return
             super().do_GET()
         def do_POST(self):
-            if urlsplit(self.path).path not in ('/api','/hardware-configure') or not self.authorized(): return self.send_json({'error':'Forbidden'},403)
+            if urlsplit(self.path).path not in ('/api','/hardware-configure','/hardware-test') or not self.authorized(): return self.send_json({'error':'Forbidden'},403)
             try:
                 n=int(self.headers.get('Content-Length','0'))
                 if not 0<n<=8192: raise ValueError('Invalid request size')
                 req=json.loads(self.rfile.read(n))
+                if urlsplit(self.path).path=='/hardware-test':
+                    if not isinstance(hardware, HardwareManager): raise ValueError('Hardware unavailable')
+                    return self.send_json({'result':hardware.test_device(req['role'],req['action'],req.get('value'))})
                 if urlsplit(self.path).path=='/hardware-configure':
                     if not isinstance(hardware, HardwareManager): raise ValueError('Connection changes unavailable')
                     hardware.configure(req.get('mode'),req.get('ports'))
@@ -103,6 +106,12 @@ BRIDGE=r"""
   window.wmmHardwareStatus=async()=>{ const res=await fetch('/hardware-status',{headers,cache:'no-store'}); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); };
   window.wmmPorts=async()=>{const res=await fetch('/hardware-ports',{headers,cache:'no-store'});return res.json();};
   window.wmmConfigure=async(mode,ports={})=>{const res=await fetch('/hardware-configure',{method:'POST',headers,body:JSON.stringify({mode,ports})});const data=await res.json();if(!res.ok)throw new Error(data.error);return data;};
+  window.wmmTest=async(role,action,value=null)=>{
+    const res=await fetch('/hardware-test',{method:'POST',headers,body:JSON.stringify({role,action,value})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error);
+    return data.result;
+  };
   if (location.pathname === '/console.html') return;
   const methods=['initial_birthdays','start','confirm','show_result','touch','hardware_scene','wait_charge','dispense','frenzy_frame','frenzy_end'];
   window.pywebview={api:Object.fromEntries(methods.map(method=>[method,async (...args)=>{

@@ -8,18 +8,22 @@ constexpr int N = 150;
 Adafruit_NeoPixel a(N,25,NEO_GRB+NEO_KHZ800);
 Adafruit_NeoPixel b(N,26,NEO_GRB+NEO_KHZ800);
 // Servo: direct 90-degree movement, return command after 500 ms.
-constexpr int SERVO_PIN=27;
+constexpr int SERVO_PIN=27, SECOND_SERVO_PIN=14;
 constexpr int SERVO_CLOSED=20, SERVO_OPEN=110;
 constexpr uint32_t SERVO_HOLD_MS=500, SERVO_RETURN_MS=500;
-Servo gate;
+Servo gate, secondGate;
+Servo *movingGate=&gate;
 enum ServoPhase { SERVO_IDLE, SERVO_HOLDING, SERVO_RETURNING };
 ServoPhase servoPhase=SERVO_IDLE;
 uint32_t servoAt=0;
 bool active=false, full=false;
 int lit=0;
+bool testingLED=false;
+uint32_t testAt=0;
 char buf[96]; size_t used=0; bool overflow=false;
 
 void draw(int energy){
+  testingLED=false;
   for(int i=0;i<N;i++){
     uint32_t c=0;
     if(i<lit){
@@ -30,8 +34,9 @@ void draw(int energy){
   }
   a.show(); b.show();
 }
-void openGate(){
-  gate.write(SERVO_OPEN);
+void openGate(Servo &motor){
+  movingGate=&motor;
+  motor.write(SERVO_OPEN);
   servoPhase=SERVO_HOLDING;
   servoAt=millis();
   Serial.println("EVENT SERVO_OPEN");
@@ -39,7 +44,7 @@ void openGate(){
 void updateServo(){
   uint32_t now=millis();
   if(servoPhase==SERVO_HOLDING && uint32_t(now-servoAt)>=SERVO_HOLD_MS){
-    gate.write(SERVO_CLOSED);
+    movingGate->write(SERVO_CLOSED);
     servoPhase=SERVO_RETURNING;
     servoAt=now;
     Serial.println("EVENT SERVO_RETURN");
@@ -52,7 +57,7 @@ void handle(const char *s){
   if(!strcmp(s,"WHO")){Serial.println("ROLE FX");return;}
   if(!strcmp(s,"RESET")){
     active=false; full=false; lit=0;
-    servoPhase=SERVO_IDLE; gate.write(SERVO_CLOSED); draw(0);
+    servoPhase=SERVO_IDLE; movingGate->write(SERVO_CLOSED); draw(0);
     Serial.println("EVENT FX_RESET");return;
   }
   if(!strcmp(s,"FX_START")){
@@ -61,18 +66,45 @@ void handle(const char *s){
     Serial.println("EVENT FX_START");return;
   }
   // Manual test only while idle; no LED or application required.
-  if(!strcmp(s,"SERVO_TEST")){
-    if(!active && servoPhase==SERVO_IDLE) openGate();
-    else Serial.println("ERR BUSY");
+  if(!strcmp(s,"SERVO_TEST") || !strcmp(s,"SERVO_TEST 27") || !strcmp(s,"SERVO_TEST 14")){
+    if(active || servoPhase!=SERVO_IDLE){Serial.println("ERR BUSY");return;}
+    if(!strcmp(s,"SERVO_TEST 14")){
+      // Leave GPIO 14 untouched until its first manual test.
+      if(!secondGate.attached()){
+        secondGate.setPeriodHertz(50);
+        secondGate.attach(SECOND_SERVO_PIN,1000,2000);
+        if(!secondGate.attached()){Serial.println("ERR SERVO_ATTACH 14");return;}
+      }
+      openGate(secondGate);
+    }else{
+      openGate(gate);
+    }
     return;
   }
-  int count,energy; char extra;
+  int count,energy; char extra,strip;
+  if(!strcmp(s,"LED_OFF")){
+    if(active){Serial.println("ERR BUSY");return;}
+    draw(0); Serial.println("EVENT LED_OFF");return;
+  }
+  if(sscanf(s,"LED_TEST %c %d %c",&strip,&count,&extra)==2 &&
+     (strip=='A'||strip=='B') && count>=0 && count<=N){
+    if(active){Serial.println("ERR BUSY");return;}
+    a.clear(); b.clear();
+    Adafruit_NeoPixel &target = strip=='A' ? a : b;
+    uint32_t color=target.Color(255,180,65);
+    if(count==0) target.fill(color);
+    else target.setPixelColor(count-1,color);
+    a.show(); b.show();
+    testingLED=true; testAt=millis();
+    Serial.printf("EVENT LED_TEST %c %d\n",strip,count);
+    return;
+  }
   if(sscanf(s,"FX_FRAME %d %d %c",&count,&energy,&extra)==2 && count>=0 && count<=N && energy>=0 && energy<=100){
     if(!active){Serial.println("ERR NO_FX_START");return;}
     if(count>lit)lit=count;
     draw(energy);
     Serial.printf("EVENT LED %d/150 ENERGY %d\n",lit,energy);
-    if(lit==N&&!full){full=true;Serial.println("EVENT LED_FULL");openGate();}
+    if(lit==N&&!full){full=true;Serial.println("EVENT LED_FULL");openGate(gate);}
     return;
   }
   Serial.print("ERR UNKNOWN ");Serial.println(s);
@@ -97,5 +129,6 @@ void loop(){
     }
   }
   updateServo();
+  if(testingLED && uint32_t(millis()-testAt)>=3000) draw(0);
   delay(1);
 }

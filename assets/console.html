@@ -12,6 +12,7 @@ function startPanel() {
 }
 function startDesktop() {
   const api = window.pywebview.api;
+  window.wmmTest = (role, action, value=null) => api.hardware_test(role, action, value);
   window.wmmPorts = () => api.hardware_ports();
   window.wmmHardwareStatus = () => api.hardware_status();
   window.wmmConfigure = (mode, ports) => api.hardware_configure(mode, ports);

@@ -89,6 +89,12 @@ class SerialHardware:
                 except Exception as exc:
                     self.mark_error(role, str(exc))
 
+    def send_test(self, role, command):
+        data = (command + "\n").encode("ascii")
+        with self.lock:
+            if self.ports[role].write(data) != len(data):
+                raise IOError('테스트 명령 전송 실패')
+
     def send(self, command):
         if command == "RESET":
             self.charge_ok.clear()

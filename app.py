@@ -75,6 +75,9 @@ class ExhibitAPI:
 
 
 class DesktopAPI(ExhibitAPI):
+    def hardware_test(self, role, action, value=None):
+        return self._hardware.test_device(role, action, value)
+
     def hardware_status(self):
         return self._hardware.status()
 

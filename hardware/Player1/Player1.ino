@@ -25,7 +25,14 @@ void setup(){
 void loop(){
   while(Serial.available()){
     char c=Serial.read(); if(c=='\r')continue;
-    if(c=='\n') {buf[used]=0; if(!overflow&&!strcmp(buf,"WHO"))role(); used=0;overflow=false;}
+    if(c=='\n') {buf[used]=0; if(!overflow&&!strcmp(buf,"WHO"))role();
+      else if(!overflow&&!strcmp(buf,"KEYS")){
+        Serial.print("KEYS");
+        for(int i=0;i<10;i++) if(stable[i]) Serial.printf(" %d",i);
+        Serial.println();
+      }
+      used=0;overflow=false;
+    }
     else if(!overflow){if(used<sizeof(buf)-1)buf[used++]=c;else overflow=true;}
   }
   uint32_t now=millis();

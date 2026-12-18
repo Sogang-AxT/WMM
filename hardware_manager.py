@@ -79,6 +79,38 @@ class HardwareManager:
         finally:
             with self.lock: self.busy = False
 
+    def test_device(self, role, action, value=None):
+        with self.lock:
+            if self.closed or self.busy:
+                raise ValueError('연결 작업 중이거나 종료된 상태입니다.')
+            if role in ('P1', 'P2') and action == 'key':
+                if self.scene not in ('intro', 'birthdays') or type(value) is not int or not 0 <= value <= 9:
+                    raise ValueError('인트로 또는 생년월일 화면에서 숫자를 입력하세요.')
+                line = f'KEY {role[-1]} {value}'
+            else:
+                if role in ('P1', 'P2') and action == 'keys':
+                    command = 'KEYS'
+                elif role == 'FX' and self.scene == 'intro':
+                    if action == 'servo' and (value is None or (type(value) is int and value in (27, 14))):
+                        # Legacy FX firmware accepts the bare command for GPIO 27.
+                        command = 'SERVO_TEST 14' if value == 14 else 'SERVO_TEST'
+                    elif action in ('A', 'B') and type(value) is int and 0 <= value <= 150:
+                        command = f'LED_TEST {action} {value}'
+                    elif action == 'off':
+                        command = 'LED_OFF'
+                    else:
+                        raise ValueError('잘못된 FX 요청입니다.')
+                else:
+                    raise ValueError('FX 테스트는 인트로에서만 가능합니다.')
+                if not self.current or not any(b['role'] == role and b['state'] == 'connected'
+                                               for b in self.current.status()):
+                    raise ValueError(f'{role} 보드 연결을 확인하세요.')
+                self.current.send_test(role, command)
+                return f'{role} 전송 · {command} (최근 RX에서 응답 확인)'
+        # Desktop callbacks may synchronously call back into the manager.
+        self.screen.controller_event(line)
+        return f'가상 입력 · {line}'
+
     def start_game(self, start):
         with self.lock:
             if self.busy: raise ValueError('보드 연결 중에는 시작할 수 없습니다.')
